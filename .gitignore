@@ -1,12 +1,111 @@
+# ============================================
+# TRADER KING / Finance AI — .gitignore
+# ============================================
+
+# --- Environment & Secrets ---
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets.yaml
+
+# --- Local Data & Stores ---
+.local-data/
+apps/api/.local-data/
+
+# --- Node / Monorepo / Frontend ---
 node_modules/
 .next/
 dist/
 build/
 coverage/
-.env
-.env.local
-.local-data/
-apps/api/.local-data/
 *.tsbuildinfo
 playwright-report/
 test-results/
+dashboard/node_modules/
+dashboard/dist/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+*.egg
+eggs/
+*.whl
+pip-log.txt
+pip-delete-this-directory.txt
+
+# --- Virtual Environment ---
+venv/
+.venv/
+env/
+ENV/
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# --- Data (large files) ---
+data/raw/*
+data/interim/*
+data/processed/*
+data/external/*
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+!data/external/.gitkeep
+
+# --- Runtime operational state (regenerable) ---
+data/metadata/
+data/pipeline/
+data/monitoring/
+data/retraining/
+data/operations/
+data/predictions/
+
+# --- Model Artifacts ---
+models/*.pkl
+models/*.joblib
+models/*.h5
+models/*.pt
+models/*.bin
+models/*.onnx
+models/*.json
+!models/.gitkeep
+
+# --- Experiment Logs ---
+experiments/*.log
+experiments/*.json
+!experiments/.gitkeep
+
+# --- Backtest Outputs (generated) ---
+backtests/*
+!backtests/.gitkeep
+
+# --- Reports (generated) ---
+reports/*.html
+reports/*.pdf
+reports/*.png
+reports/*.jpg
+!reports/.gitkeep
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- Testing ---
+.pytest_cache/
+.coverage
+htmlcov/
+coverage.xml
+
+# --- mypy ---
+.mypy_cache/
