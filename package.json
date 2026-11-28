@@ -1,0 +1,22 @@
+{
+  "name": "trader-king-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c yellow,cyan \"npm run dev --workspace=@trader-king/api\" \"npm run dev --workspace=@trader-king/web\"",
+    "dev:api": "npm run dev --workspace=@trader-king/api",
+    "dev:web": "npm run dev --workspace=@trader-king/web",
+    "build": "npm run build --workspace=@trader-king/contracts && npm run build --workspace=@trader-king/api && npm run build --workspace=@trader-king/web",
+    "typecheck": "npm run typecheck --workspace=@trader-king/contracts && npm run typecheck --workspace=@trader-king/api && npm run typecheck --workspace=@trader-king/web",
+    "test": "npm run test --workspace=@trader-king/contracts && npm run test --workspace=@trader-king/api && npm run test --workspace=@trader-king/web",
+    "lint": "npm run lint --workspace=@trader-king/web && npm run lint --workspace=@trader-king/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}

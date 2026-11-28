@@ -1,0 +1,303 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum DecisionState {
+  TRADE
+  WAIT
+  NO_TRADE
+}
+
+enum SetupDirection {
+  BULLISH
+  BEARISH
+  NEUTRAL
+}
+
+enum NotificationSeverity {
+  INFO
+  POSITIVE
+  WARNING
+  CRITICAL
+}
+
+model User {
+  id                  String   @id @default(cuid())
+  fullName            String
+  email               String   @unique
+  mobileCountryCode   String   @default("+91")
+  mobileNumber        String
+  passwordHash        String
+  verified            Boolean  @default(false)
+  onboardingCompleted Boolean  @default(false)
+  experience          String   @default("BEGINNER")
+  tradingStyle        String   @default("INTRADAY")
+  riskAppetite        String   @default("MODERATE")
+  tradingGoal         String   @default("CAPITAL_GROWTH")
+  displayCurrency     String   @default("INR")
+  timezone            String   @default("Asia/Kolkata")
+  defaultExchange     String   @default("NSE")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  sessions            UserSession[]
+  otpChallenges       OtpChallenge[]
+  onboardingProfile   OnboardingProfile?
+  watchlists          Watchlist[]
+  tradePlans          TradePlan[]
+  positions           Position[]
+  notifications       Notification[]
+  alertRules          AlertRule[]
+  strategies          Strategy[]
+  journalEntries      JournalEntry[]
+  brokerConnections   BrokerConnection[]
+  riskPreference      RiskPreference?
+  notificationPref    NotificationPreference?
+  dataPermission      DataPermission?
+  auditLogs           AuditLog[]
+}
+
+model UserSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userAgent String
+  ipAddress String
+  expiresAt DateTime
+  revoked   Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model OtpChallenge {
+  id         String   @id @default(cuid())
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  identifier String
+  purpose    String
+  channel    String   @default("EMAIL")
+  codeHash   String
+  expiresAt  DateTime
+  consumed   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([identifier, purpose])
+}
+
+model OnboardingProfile {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  user                 User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  step                 Int      @default(1)
+  markets              String[]
+  segments             String[]
+  preferredTimeframes  String[]
+  notificationsEnabled Boolean  @default(true)
+  defaultCapitalInr    Decimal  @default(500000) @db.Decimal(14, 2)
+  maxRiskPerTradePct   Decimal  @default(1.5) @db.Decimal(5, 2)
+  completed            Boolean  @default(false)
+  updatedAt            DateTime @updatedAt
+}
+
+model Watchlist {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String          @default("")
+  isPrimary   Boolean         @default(false)
+  tags        String[]
+  sharingMode String          @default("PRIVATE")
+  items       WatchlistItem[]
+  rules       Json            @default("[]")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model WatchlistItem {
+  id          String    @id @default(cuid())
+  watchlistId String
+  watchlist   Watchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  symbol      String
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@unique([watchlistId, symbol])
+}
+
+model TradePlan {
+  id                  String         @id @default(cuid())
+  userId              String
+  user                User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol              String
+  opportunityId       String?
+  direction           SetupDirection
+  decisionAtPlan      DecisionState  @default(TRADE)
+  entryPrice          Decimal        @db.Decimal(14, 4)
+  entryRangeLow       Decimal        @db.Decimal(14, 4)
+  entryRangeHigh      Decimal        @db.Decimal(14, 4)
+  targetPrice         Decimal        @db.Decimal(14, 4)
+  stopLoss            Decimal        @db.Decimal(14, 4)
+  recommendedQuantity Int
+  riskRewardRatio     Decimal        @db.Decimal(8, 2)
+  riskAmount          Decimal        @db.Decimal(14, 2)
+  positionExposure    Decimal        @db.Decimal(14, 2)
+  status              String         @default("ACTIVE_TRACKING")
+  notes               String         @default("")
+  invalidationRule    String         @default("")
+  expiresAt           DateTime
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+}
+
+model Position {
+  id              String        @id @default(cuid())
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol          String
+  name            String
+  side            String
+  quantity        Int
+  avgEntryPrice   Decimal       @db.Decimal(14, 4)
+  stopLoss        Decimal       @db.Decimal(14, 4)
+  targetPrice     Decimal       @db.Decimal(14, 4)
+  aiMonitorStatus DecisionState @default(WAIT)
+  aiMonitorNote   String        @default("")
+  openedAt        DateTime      @default(now())
+  closedAt        DateTime?
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  userId    String
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category  String
+  title     String
+  message   String
+  symbol    String?
+  actionHref String?
+  severity  NotificationSeverity @default(INFO)
+  read      Boolean              @default(false)
+  createdAt DateTime             @default(now())
+
+  @@index([userId, read, createdAt])
+}
+
+model AlertRule {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol         String
+  condition      String
+  thresholdValue Decimal   @db.Decimal(14, 4)
+  channelInApp   Boolean   @default(true)
+  channelEmail   Boolean   @default(false)
+  active         Boolean   @default(true)
+  triggeredCount Int       @default(0)
+  lastTriggeredAt DateTime?
+  createdAt      DateTime  @default(now())
+}
+
+model Strategy {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  category       String
+  timeframe      String
+  description    String
+  entryRules     String[]
+  exitRules      String[]
+  riskRules      String[]
+  status         String   @default("CUSTOM")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model JournalEntry {
+  id                   String         @id @default(cuid())
+  userId               String
+  user                 User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  symbol               String
+  direction            SetupDirection
+  strategyName         String
+  entryPrice           Decimal        @db.Decimal(14, 4)
+  exitPrice            Decimal        @db.Decimal(14, 4)
+  quantity             Int
+  pnl                  Decimal        @db.Decimal(14, 2)
+  pnlPct               Decimal        @db.Decimal(8, 2)
+  outcome              String
+  entryReason          String
+  exitReason           String
+  mistakeTags          String[]
+  followedPlan         Boolean        @default(true)
+  aiPredictedDirection SetupDirection?
+  aiReviewSummary      String
+  improvementAction    String
+  tradeDate            DateTime
+  createdAt            DateTime       @default(now())
+}
+
+model BrokerConnection {
+  id                        String   @id @default(cuid())
+  userId                    String
+  user                      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  broker                    String
+  displayName               String
+  mode                      String   @default("READ_ONLY_SYNC")
+  maskedAccountId           String
+  autoOrderExecutionAllowed Boolean  @default(false)
+  lastSyncedAt              DateTime?
+  createdAt                 DateTime @default(now())
+}
+
+model RiskPreference {
+  id                      String  @id @default(cuid())
+  userId                  String  @unique
+  user                    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  defaultCapitalInr       Decimal @default(500000) @db.Decimal(14, 2)
+  maxRiskPerTradePct      Decimal @default(1.5) @db.Decimal(5, 2)
+  maxDailyLossPct         Decimal @default(3.0) @db.Decimal(5, 2)
+  maxOpenPositions        Int     @default(5)
+  requireInvalidationNote Boolean @default(true)
+  blockLowRrBelow         Decimal @default(1.5) @db.Decimal(5, 2)
+}
+
+model NotificationPreference {
+  id                 String  @id @default(cuid())
+  userId             String  @unique
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inAppEnabled       Boolean @default(true)
+  browserPushEnabled Boolean @default(false)
+  soundEnabled       Boolean @default(true)
+  categories         Json
+  quietHoursEnabled  Boolean @default(false)
+  quietHoursStart    String  @default("22:00")
+  quietHoursEnd      String  @default("08:00")
+}
+
+model DataPermission {
+  id                           String  @id @default(cuid())
+  userId                       String  @unique
+  user                         User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  allowAiAnalysisHistory       Boolean @default(true)
+  allowJournalLearningInsights Boolean @default(true)
+  allowAnonTelemetry           Boolean @default(false)
+  exportFormat                 String  @default("JSON")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  resource  String
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}

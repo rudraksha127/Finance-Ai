@@ -1,0 +1,102 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --tk-bg-canvas: #060a11;
+  --tk-bg-surface: #0d1522;
+  --tk-bg-elevated: #121c2d;
+  --tk-bg-hover: #172338;
+  --tk-bg-input: #0a101b;
+
+  --tk-border-subtle: #1e293b;
+  --tk-border-gold: rgba(244, 184, 64, 0.38);
+
+  --tk-text-primary: #f8fafc;
+  --tk-text-secondary: #94a3b8;
+  --tk-text-muted: #64748b;
+
+  --tk-gold: #f4b840;
+  --tk-gold-bright: #fad475;
+  --tk-gold-muted: rgba(244, 184, 64, 0.14);
+  --tk-gold-subtle: rgba(244, 184, 64, 0.08);
+
+  --tk-signal-trade: #1ad079;
+  --tk-signal-wait: #f4b840;
+  --tk-signal-notrade: #f87171;
+  --tk-signal-info: #38bdf8;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--tk-bg-canvas);
+    color: var(--tk-text-primary);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    border-color: var(--tk-border-subtle);
+  }
+}
+
+.tk-card {
+  background: linear-gradient(180deg, rgba(16, 25, 40, 0.96) 0%, rgba(11, 17, 29, 0.98) 100%);
+  border: 1px solid rgba(30, 41, 59, 0.9);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+.tk-card-gold {
+  background: linear-gradient(180deg, rgba(19, 28, 44, 0.97) 0%, rgba(11, 17, 28, 0.99) 100%);
+  border: 1px solid rgba(244, 184, 64, 0.36);
+  border-radius: 14px;
+  box-shadow: 0 0 28px -10px rgba(244, 184, 64, 0.22), 0 14px 36px -14px rgba(0, 0, 0, 0.65);
+}
+
+.tk-gold-cta {
+  background: linear-gradient(135deg, #f9cc63 0%, #f4b840 50%, #df9b24 100%);
+  color: #0b0f17;
+  font-weight: 600;
+  box-shadow: 0 6px 24px -6px rgba(244, 184, 64, 0.45);
+  transition: transform 150ms ease, filter 150ms ease, box-shadow 150ms ease;
+}
+
+.tk-gold-cta:hover:not(:disabled) {
+  filter: brightness(1.06);
+  box-shadow: 0 8px 28px -4px rgba(244, 184, 64, 0.58);
+}
+
+.tk-gold-cta:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.tk-sidebar-active {
+  background: linear-gradient(90deg, rgba(244, 184, 64, 0.2) 0%, rgba(244, 184, 64, 0.05) 100%);
+  border: 1px solid rgba(244, 184, 64, 0.45);
+  box-shadow: inset 0 0 18px -8px rgba(244, 184, 64, 0.35);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #080d16;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1e293b;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
