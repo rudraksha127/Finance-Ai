@@ -44,6 +44,7 @@ A page, mockup, interface, provider documentation page or architecture diagram d
 | [Target Architecture](TARGET_ARCHITECTURE.md) | Modular monolith, domain boundaries, extension layers, data paths and control planes | Initial target design |
 | [Research & Regulatory Baseline](RESEARCH_AND_REGULATORY_BASELINE.md) | Dated findings on retail algo rules, provider APIs, market-data rights and open dependencies | Initial research baseline |
 | [Capability Register](CAPABILITY_REGISTER.md) | Requirement inventory with origin, status, dependencies, acceptance evidence and tests | Initial baseline; full audit pending |
+| [Repository Baseline Audit](REPOSITORY_BASELINE_AUDIT.md) | Current route/API/schema/test inventory, code-level risks and remediation order | Initial static audit; runtime verification pending |
 | Functional Requirements Specification | Detailed functional behavior and acceptance criteria per module | To be authored |
 | Data Architecture & Governance | Canonical market events, instrument identity, point-in-time data, lineage, retention and entitlements | To be authored |
 | Market Data Provider Specification | Source capability matrix, adapter contracts, provider evaluation and data-rights gates | To be authored |
