@@ -651,6 +651,8 @@ The MPFM research backlog preserves the agreed **D0 → D1 → D2 → D3 → D4*
 ### Product and platform architecture
 | [Trader King Product Documentation](docs/product/README.md) | Master index for the complete product, architecture, research, security, data, UI/UX and delivery documentation programme |
 | [Repository Baseline Audit](docs/product/REPOSITORY_BASELINE_AUDIT.md) | Code-level route, API, schema, testing, security and production-gap audit |
+| [Security Threat Model](docs/product/SECURITY_THREAT_MODEL.md) | Trust boundaries, threat analysis, security findings, agent controls and remediation gates |
+| [API Endpoint Audit](docs/product/API_ENDPOINT_AUDIT.md) | Complete 100-handler inventory, access controls, validation and service/data-source findings |
 
 | Document | Purpose |
 |---|---|
