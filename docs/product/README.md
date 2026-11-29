@@ -45,6 +45,8 @@ A page, mockup, interface, provider documentation page or architecture diagram d
 | [Research & Regulatory Baseline](RESEARCH_AND_REGULATORY_BASELINE.md) | Dated findings on retail algo rules, provider APIs, market-data rights and open dependencies | Initial research baseline |
 | [Capability Register](CAPABILITY_REGISTER.md) | Requirement inventory with origin, status, dependencies, acceptance evidence and tests | Initial baseline; full audit pending |
 | [Repository Baseline Audit](REPOSITORY_BASELINE_AUDIT.md) | Current route/API/schema/test inventory, code-level risks and remediation order | Initial static audit; runtime verification pending |
+| [Security Threat Model](SECURITY_THREAT_MODEL.md) | Trust boundaries, STRIDE analysis, source-derived security findings, agent security controls and release gates | Initial source-derived model; runtime testing pending |
+| [API Endpoint Audit](API_ENDPOINT_AUDIT.md) | All 100 REST handlers, access boundaries, runtime validation, service/persistence behavior and API remediation backlog | Initial static endpoint audit; contract tests pending |
 | Functional Requirements Specification | Detailed functional behavior and acceptance criteria per module | To be authored |
 | Data Architecture & Governance | Canonical market events, instrument identity, point-in-time data, lineage, retention and entitlements | To be authored |
 | Market Data Provider Specification | Source capability matrix, adapter contracts, provider evaluation and data-rights gates | To be authored |
@@ -57,7 +59,7 @@ A page, mockup, interface, provider documentation page or architecture diagram d
 | API & Event Contract Catalogue | Versioned REST, WebSocket, domain event and Python bridge contracts | To be authored |
 | Database & Persistence Specification | Prisma schema, tenant boundaries, migrations and research artifact linkage | To be authored |
 | UI/UX Product Specification | Information architecture, screen inventory, workspace system and interaction states | To be authored |
-| Security & Threat Model | Identity, secrets, tenant isolation, agent safety, application and infrastructure threats | To be authored |
+| Security & Threat Model | Identity, secrets, tenant isolation, agent safety, application and infrastructure threats | Initial source-derived version delivered; verification backlog open |
 | Compliance & Operational Controls | Regulatory obligations, audit, approvals, retention and operational procedures | To be authored |
 | DevOps & Deployment Runbook | Environments, CI/CD, secrets, observability, backups, recovery and release controls | To be authored |
 | QA & Verification Strategy | Test pyramid, test data, market replay, failure injection, UAT and release gates | To be authored |
