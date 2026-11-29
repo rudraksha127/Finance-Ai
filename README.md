@@ -1,517 +1,706 @@
-# Finance AI — MVP
+# Trader King
+### AI-Powered Financial Intelligence & Quantitative Operating Platform
 
-> A research-grade, reproducible ML system for financial prediction.
-> Built with time-series correctness, no future leakage, and walk-forward validation.
+**Trader King** is the product direction for this repository. It brings together financial market intelligence, quantitative research, model evaluation, trading decision support, portfolio and risk workflows, and a planned autonomous AI operating layer.
+
+The project evolves the existing **Finance-Ai** research codebase rather than replacing it. The Python research engine remains the source of truth for its reproducible data, feature, dataset, model and backtesting workflows. The Next.js and NestJS application provides the product experience and domain workflows. **Personal Quant OS** is the planned intelligence and orchestration layer that extends Trader King with executive AI roles, specialist agents, durable workflows, memory, approvals and governance.
+
+> **Product identity:** Trader King — powered by Personal Quant OS  
+> **Repository:** rudraksha127/Finance-Ai  
+> **Current development posture:** research and decision-support first; broker order execution and the full autonomous-agent runtime are not yet implemented.
 
 ---
 
-## Current Status
+## Contents
 
-✅ **MVP COMPLETE — Milestones 01–11 implemented and integration-verified (GO).**
+- [Vision](#vision)
+- [Product principles](#product-principles)
+- [Capability map](#capability-map)
+- [Implementation status](#implementation-status)
+- [Architecture](#architecture)
+- [AI organization: Personal Quant OS](#ai-organization-personal-quant-os)
+- [Market data and broker integrations](#market-data-and-broker-integrations)
+- [Technology stack](#technology-stack)
+- [Repository structure](#repository-structure)
+- [Getting started](#getting-started)
+- [Running the Python research engine](#running-the-python-research-engine)
+- [Quality and testing](#quality-and-testing)
+- [Security, risk and data rights](#security-risk-and-data-rights)
+- [Development roadmap](#development-roadmap)
+- [Documentation map](#documentation-map)
+- [Contributing](#contributing)
+- [License](#license)
 
-The complete research workflow was verified end-to-end on 2026-09-08
-(AAPL daily, versions v0.3): ingest → clean → features → labels → dataset →
-train → backtest → inference API → dashboard. See
-`docs/MVP_INTEGRATION_QA_REPORT.md` (authoritative QA report) and
-`docs/MVP_RELEASE_NOTES.md`.
+---
 
-Implemented (see `docs/CURRENT_STATE.md`):
+## Vision
 
-- Milestone 01: typed configuration, structlog logging, errors, enums,
-  validation primitives, domain models (Instrument, Candle), and
-  raw/interim/processed storage layout (`src/core/`, `src/config/`, `src/logging/`)
-- Milestone 02: historical market-data ingestion (`src/data/`): source-adapter
-  contract + **Yahoo Finance adapter**, normalization, validation, immutable
-  raw-tier CSV store with duplicate/conflict protection, ingestion metadata
-  journal, instrument registry, bounded retries + rate-limit handling, CLI
-- Milestone 03: data cleaning & quality engine (`src/cleaning/`): validation
-  (VAL-* rules with explicit reasons), cleaning (dedup, OHLC repair, missing
-  strategies, outlier flag), corporate-action adjustment (split/bonus/dividend),
-  0–100 quality score, audit trail, and interim-tier output (raw never modified)
-- Milestone 04: feature engineering engine (`src/features/`): all **52 approved
-  MVP features** (registry + vectorized, leak-free computation), FVAL-*
-  validation, feature-set versioning, Parquet storage under
-  `data/processed/features/` (pyarrow — ADR-0026), CLI
-- Milestone 05: label generation engine (`src/labels/`): UP/DOWN/HOLD direction
-  labels (5-trading-day horizon, fixed ±1% thresholds on the adjusted close),
-  VALID/INVALID_* edge-case statuses, class-distribution checks, label
-  versioning + Parquet storage under `data/processed/labels/`, CLI
-- Milestone 06: dataset builder & versioning engine (`src/dataset/`): exact
-  (ticker, timestamp) alignment of versioned features + labels, warm-up /
-  invalid-label drops (counted), DVAL-01..10 validation, chronological
-  per-instrument TRAIN/VAL/TEST splits (ADR-0027; purge/embargo implemented
-  for walk-forward), 0–100 dataset quality score, immutable versioned
-  snapshots under `data/processed/datasets/dataset_{v}/` (metadata +
-  manifest + hash), CLI
-- Milestone 07: reproducible baseline training (`src/model/`): validated
-  dataset loading, logistic regression and random forest, train-only scaling,
-  validation metrics (incl. ROC-AUC and PR-AUC), feature importance,
-  conflict-protected model and experiment artifacts, CLI
-- Milestone 08: evaluation & walk-forward backtesting (`src/backtest/`):
-  version-verified predictions → signal generator → long-only close-to-close
-  execution simulator with costs → financial metrics vs. benchmarks → report,
-  plus an expanding-window walk-forward engine with per-fold retraining and
-  label-overlap purge (`scripts/run_backtest.py`)
-- Milestone 09: research-only inference API (`src/api/`): FastAPI service
-  with `/predict`, `/health`, `/ready`, `/model/info`, `/version`,
-  deterministic model resolution, shared decision logic with the backtest,
-  append-only prediction audit trail, standardized error model
-  (`scripts/run_api.py`; RESEARCH mode only — no live trading)
-- Milestone 10: research dashboard (`dashboard/`): React 19 + TypeScript +
-  Vite SPA with 8 blueprint pages, typed API client, read-only dashboard
-  endpoints in `src/api/reads.py`
-- Milestone 11: end-to-end integration, QA & research run — **MVP GO**
-  (see `docs/MVP_INTEGRATION_QA_REPORT.md`)
-- Test suite: **514 backend + 35 dashboard tests passing** (run the full
-  suites with the commands below)
+Build a modular financial operating platform that connects the complete research-to-decision lifecycle:
 
-Not yet implemented: live/broker execution (out of scope by design).
-PostgreSQL is **Phase 2** (ADR-0005 — the MVP is file-based).
+1. **Observe** — collect and normalize market, instrument, historical, fundamental, event and macro data from permitted sources.
+2. **Understand** — evaluate market regimes, price behaviour, liquidity, derivatives, company fundamentals and relevant events.
+3. **Research** — develop hypotheses, engineer causal features, train models and compare strategies reproducibly.
+4. **Validate** — use chronological and walk-forward evaluation, realistic costs, stress scenarios and independent review.
+5. **Decide** — produce explainable TRADE / WAIT / NO_TRADE decision-support outputs with explicit invalidation and risk context.
+6. **Control** — manage portfolio exposure, user permissions, approvals, audit records and operational health.
+7. **Learn** — monitor model and data drift, preserve experiment history, evaluate candidates and improve only when evidence supports a change.
 
-## Historical Data Ingestion
+The objective is not to promise profitable predictions. The objective is to make financial research, decisions and operations more reproducible, explainable, measurable and controlled.
 
-The MVP fetches historical OHLCV candles from **Yahoo Finance** — the
-first-priority source from `docs/DATA_INGESTION_BLUEPRINT.md` §1. The adapter
-implements the Yahoo chart API directly over `requests` (the Engineering
-Constitution's allowed HTTP stack; recorded in ADR-0024).
+## Product principles
 
-### Supported
+- **Preserve before extending:** existing verified Finance-Ai research workflows must not be rewritten merely to fit the product layer.
+- **Modular by responsibility:** new features should be added behind domain contracts and adapters, not coupled directly to unrelated modules.
+- **Research before execution:** historical research, simulation, paper trading and controlled decision support precede any future live execution capability.
+- **No-trade is valid:** weak evidence, conflicting signals, stale data, high costs or breached risk limits must be able to suppress a trade.
+- **Point-in-time correctness:** model inputs may use only information that was actually available at the decision timestamp.
+- **Evidence over confidence language:** predictions, probabilities, estimates and historical simulations must never be presented as guarantees.
+- **Deterministic control:** AI agents may research, plan and explain; deterministic services own permissions, risk limits, workflow state and any future execution authorization.
+- **Explicit provenance:** users must be able to distinguish research-engine output, provider data, delayed data, demo data and unavailable data.
+- **Replaceable integrations:** broker, data and model providers must be swappable through stable interfaces and capability checks.
+- **Tenant isolation by design:** any future multi-user expansion must isolate accounts, credentials, portfolios, research memory and permissions.
 
-- Intervals: `1d`, `1wk`, `1mo`
-- Fields: open, high, low, close, adjusted close, volume + timestamp
-- Re-runs are safe: identical rows are skipped (idempotent), materially
-  different rows for an existing timestamp are kept (never overwritten)
+## Capability map
 
-### Configuration
+The combined product is organized into the following capability domains.
 
-The Yahoo adapter needs **no API key** — nothing to configure. Ingestion
-settings live in `config/default.yaml` under `ingestion:` (source, interval,
-timeout, retry backoff, pacing).
+| Domain | Scope |
+|---|---|
+| Executive command center | Financial overview, system status, executive briefing and decision queue |
+| Market intelligence | Indices, instruments, watchlists, market breadth, charts, events and macro context |
+| Data intelligence | Source adapters, normalization, quality checks, lineage, timestamps and entitlement controls |
+| Quantitative research | Feature engineering, labels, datasets, statistical and ML experiments, model evaluation |
+| Strategy engineering | Strategy definitions, backtests, walk-forward evaluation, cost scenarios and lifecycle |
+| AI opportunity analysis | Multi-model / multi-philosophy analysis and explainable TRADE / WAIT / NO_TRADE states |
+| Portfolio and risk | Holdings, positions, allocation, exposure, sizing, drawdown and risk events |
+| Brokerage operations | Broker account connectivity, read-only synchronization, order and fill visibility where permitted |
+| Financial operations | P&L, transaction costs, charges, reconciliation and reporting |
+| AI organization | CEO, executive role identities, specialist agents, research memory and workflow coordination |
+| Governance and security | Approval workflows, policy enforcement, compliance records, credentials and audit |
+| Infrastructure and DataOps | Pipeline health, model/data drift, job status, logs, metrics, backups and incident handling |
+| Personalized workspaces | Configurable dashboards, widgets, saved layouts, themes and density preferences |
+| Multimodal assistant | Planned chat, voice, visual command center, notifications and proactive recommendations |
 
-### Ingestion command
+### Product experience
 
-```bash
-# Fetch, validate, persist AAPL daily candles for 2025-01-02..2025-01-10
-python -m scripts.run_ingest --ticker AAPL --start 2025-01-02 --end 2025-01-10
+The target application is a unified workspace, not a collection of unrelated dashboards:
 
-# Weekly bars for a dotted ticker from a different quarter
-python -m scripts.run_ingest --ticker BRK.B --start 2024-06-01 --end 2024-12-31 --interval 1wk
-```
+- **Executive Command Center + Trading Terminal** as the primary hybrid workspace.
+- Independent dark, light and custom workspace themes.
+- Adaptive information density: compact trading tables and spacious executive views.
+- Drag-and-drop widgets, resizable panels and multiple saved workspaces.
+- Multimodal CEO interaction through chat, voice, visual context and proactive notifications.
+- Clarification requests for missing or conflicting requirements; separate approval requests for consequential actions.
 
-Output is a machine-readable metadata summary. Rows are stored at
-`data/raw/{TICKER}_{interval}.csv`; every run is journaled to
-`data/raw/metadata/ingestion_log.jsonl`. Exit codes: `0` success,
-`1` FAILED/PARTIAL run, `2` usage/configuration error.
+These are product design requirements. Their presence in the target specification does not mean every interaction is already implemented.
 
-### Limitations (honest, not exhaustive)
+## Implementation status
 
-- Yahoo Finance is an unofficial endpoint; response availability/format can
-  change without notice. Only `1d`/`1wk`/`1mo` are supported (no intraday).
-- Timestamps are UTC calendar dates for daily/weekly/monthly bars; a
-  scheduled intraday source is out of MVP scope.
-- The engine is a research/development pipeline: ingest → clean → features →
-  labels. Features/labels computed from small sample ranges are warm-up
-  dominated; use larger ranges for research.
+This repository contains multiple generations of the product: the original Python research platform, a retained React/Vite research dashboard, and a newer Next.js + NestJS product application. Implementation status differs by subsystem. The table below deliberately separates code that exists from intended extensions.
 
-## Feature Generation
+| Area | Present in repository | Status / limitation |
+|---|---|---|
+| Python research pipeline | Ingestion, cleaning, feature and label generation, dataset building, training, evaluation and backtesting | Implemented research workflow; see the QA report and implementation notes |
+| Model research | Logistic regression, random forest, temporal LSTM, ensemble/calibration work and model registry | Implemented research components; candidate models are not automatically promoted |
+| Data/model operations | Incremental pipeline, drift monitoring, retraining gates, registry and operational health | Implemented in the Python research engine |
+| Point-in-time multimodal data | Event/publication/ingestion/availability-time contracts and deterministic fixture integration | Implemented framework; licensed production fundamentals/news source is not yet approved |
+| Research inference API | FastAPI endpoints for prediction, readiness, model information and read-only research views | Research mode only; no live order execution |
+| Next.js product app | App Router routes for dashboard, markets, charts, AI scanner/opportunities, planner, portfolio, research, journal, notifications and settings | Substantial application surface exists and is being evolved |
+| NestJS product API | Authentication, onboarding, market, watchlist, AI scanner, planner, portfolio, research, notifications, settings, system and real-time modules | Product APIs exist; some response paths still use catalog/demo data |
+| Shared contracts | packages/contracts with TypeScript contracts and Zod validation | Existing shared-contract package |
+| Persistence | Prisma/PostgreSQL schema plus local JSON development-store fallback | PostgreSQL mode requires a configured database and migrations |
+| Market data in product API | Finance-Ai bridge adapter and labelled demo-reference adapter | Not a licensed exchange-wide real-time feed |
+| Broker connectivity | Broker connection/settings surface with read-only mode | No production order-routing integration is claimed |
+| Autonomous AI organization | Proposed 10 executive roles and 18 specialist role identities | Persistent multi-agent runtime, agent permissions and control tower are planned, not claimed as implemented |
+| Durable agent workflows | Temporal-based orchestration is proposed in the research blueprint | Not yet evidenced as an integrated production runtime |
+| Live execution | Future controlled broker-execution capability | Disabled / not implemented in the current product architecture |
+| Multi-user commercial platform | User accounts and product foundations exist | Full tenant isolation, enterprise controls and SaaS operations require further implementation and validation |
 
-Computes all 52 approved MVP features from a cleaned interim CSV
-(Milestone-03 output), validates them, and persists a versioned Parquet
-dataset (Milestone 04).
+### Important data and research limitations
 
-```bash
-# Latest cleaned file for the ticker
-python -m scripts.run_features --ticker AAPL
+- The original Python Yahoo Finance adapter documents daily, weekly and monthly OHLCV intervals only. Yahoo Finance is an unofficial endpoint; its availability and response format can change.
+- The Python research MVP was validated in a historical AAPL daily workflow. That verification is not proof of profitability, generalization to other instruments, or production readiness for live markets.
+- The existing Next.js/NestJS product includes demo/reference catalogue paths. Values from those paths must remain visibly labelled as demo or simulated.
+- A broker API documented by a provider is not the same as an implemented adapter, an active user connection, or permission to redistribute its data.
+- No exchange-wide licensed real-time feed or production order-execution capability is claimed by this README.
 
-# Explicit source and version
-python -m scripts.run_features --ticker MSFT --source data/interim/cleaned_20250315_MSFT_daily.csv --feature-version v0.1
-```
+For the most recent detailed status, consult [CURRENT_STATE.md](docs/CURRENT_STATE.md), [ADR-0031](docs/adr/ADR-0031-trader-king-platform-stack.md), and the [market-data and broker integration research](docs/research/MARKET_DATA_AND_BROKER_INTEGRATION.md).
 
-Output: `data/processed/features/features_{version}_{TICKER}.parquet` +
-`.metadata.json` + `.hash.txt`. Re-running the same source/version is a
-byte-stable no-op; regenerating with different data for the same version is
-refused (bump the feature version).
+## Architecture
 
-## Label Generation
+### Existing platform architecture
 
-Generates UP/DOWN/HOLD direction labels over a 5-trading-day horizon with
-fixed ±1% thresholds (Milestone 05; target per
-`docs/LABEL_GENERATION_BLUEPRINT.md` §20).
+The accepted product architecture is a monorepo with three principal application boundaries:
 
-```bash
-python -m scripts.run_labels --ticker AAPL
-python -m scripts.run_labels --ticker MSFT --horizon 5 --label-version v0.1
-```
+- **apps/web** — Next.js App Router frontend.
+- **apps/api** — NestJS domain API, authentication, product workflows and WebSocket gateway.
+- **packages/contracts** — shared TypeScript contracts and Zod schemas.
 
-Output: `data/processed/labels/labels_{version}_{TICKER}.parquet` +
-`.metadata.json` + `.hash.txt`. Rows without a future observation are marked
-`INVALID_FUTURE_WINDOW` (label NaN) — never fabricated.
+The Python Finance-Ai engine remains a separate research and inference application. NestJS integrates with it through the typed **MlBridgeService** HTTP boundary configured by **ML_ENGINE_URL**. This preserves the Python research pipeline and keeps framework-specific types out of the product API.
 
-## Dataset Generation
+~~~mermaid
+flowchart TB
+    U["Trader King Web App<br/>Next.js · React · TypeScript"]
+    API["Product API<br/>NestJS · REST · WebSocket"]
+    C["Shared Contracts<br/>TypeScript · Zod"]
+    PY["Finance-Ai Research Engine<br/>Python · FastAPI"]
+    DB["Product Persistence<br/>Prisma · PostgreSQL / Local Dev Store"]
+    FS["Research Artifacts<br/>CSV · Parquet · JSON / JSONL"]
+    EXT["External Providers<br/>Brokers · Market Data · News · Fundamentals"]
 
-Builds a versioned training dataset by aligning persisted feature sets
-(Milestone 04) with label sets (Milestone 05) on exact (ticker, timestamp),
-dropping warm-up and invalid-label rows (recorded), validating (DVAL-01..10),
-and splitting chronologically into TRAIN/VAL/TEST (Milestone 06; blueprint
-`docs/DATASET_BUILDER_BLUEPRINT.md`).
+    U <--> API
+    U --> C
+    API --> C
+    API <--> PY
+    API <--> DB
+    PY <--> FS
+    API <--> EXT
+~~~
 
-```bash
-# Every ticker that has both a feature set and a label set
-python -m scripts.run_dataset
+### Modification and extension architecture
 
-# Explicit instruments and versions
-python -m scripts.run_dataset --ticker AAPL --ticker MSFT --feature-version v0.1 --label-version v0.1 --output-version v0.1
+The long-term design is a **modular extension layer over the existing platform**, not a wholesale rewrite.
 
-# Restrict the observation range
-python -m scripts.run_dataset --start 2024-01-01 --end 2025-12-31
-```
+1. Keep existing quant, research, backtesting, model-registry and data-quality engines authoritative for their current responsibilities.
+2. Add new capabilities through domain modules and stable input/output contracts.
+3. Isolate third-party systems behind adapters and capability registries.
+4. Use domain events for cross-module notifications; avoid direct imports between unrelated feature modules.
+5. Keep orchestration, permissions, retries, budgets and approvals deterministic.
+6. Treat LLM/agent frameworks as replaceable adapters; do not expose their internal types in core domain contracts.
+7. Introduce new infrastructure only when measured requirements justify it.
+8. Version contracts and database migrations; retain regression tests for existing behavior.
 
-Output: `data/processed/datasets/dataset_{version}/` with `metadata.json`,
-`manifest.json`, `feature_names.json`, `train.parquet`, `val.parquet`,
-`test.parquet` and `hash.txt`. Datasets are immutable: an identical rebuild
-is a byte-stable no-op, a different dataset under the same version is
-refused (bump `dataset_builder.dataset_version` in `config/default.yaml`).
+### Proposed extension layers
 
-Prerequisites: persisted feature + label artifacts for the requested
-versions (see above) with a data volume that clears the feature warm-up
-(≈100+ sessions) — small sample ingestions fail loudly, they do not produce
-empty datasets.
+| Layer | Responsibility | Examples |
+|---|---|---|
+| Product experience | Web screens, dashboard layouts and user interactions | Executive HQ, Trading Terminal, Research Studio |
+| Intelligence and orchestration | CEO planning, specialist work, memory and approvals | Agent control plane, workflow runtime |
+| Domain modules | Financial and product business logic | Markets, portfolio, risk, brokerage, research |
+| Integration adapters | Provider-specific communication and capability translation | Broker, exchange, news, model and fundamentals adapters |
+| Data and infrastructure | Persistence, streaming, artifact storage and operations | PostgreSQL, Python artifacts, cache, observability |
+| Cross-cutting control plane | Security and deterministic safeguards | Identity, authorization, risk policies, audit, feature flags |
 
-## Baseline Model Training
+### Target domain boundaries
 
-Train an approved baseline against an immutable dataset snapshot. Logistic
-regression scales features using TRAIN only; random forest does not require
-scaling. Validation metrics are generated from VALIDATION, while TEST is
-validated but protected from fitting and model-selection feedback.
+New code should be grouped by business capability. The exact mapping must be validated against the existing modules before moving files.
 
-```bash
-python -m scripts.run_model --model logistic_regression --dataset-version v0.1
-python -m scripts.run_model --model random_forest --dataset-version v0.1
-```
+- **Identity and workspace:** users, sessions, preferences, tenant boundaries and saved layouts.
+- **Executive and agent control:** CEO desk, executive identities, specialist roles, agent tasks, evidence, memory and budgets.
+- **Workflow and approvals:** durable tasks, schedules, retries, human clarification and authorization.
+- **Market and data intelligence:** instruments, exchange calendars, source adapters, data normalization, quality and entitlements.
+- **Brokerage and order management:** broker accounts, capabilities, order state and reconciliation; execution remains gated.
+- **Quant and research:** features, datasets, models, experiments, forecasts and research artifacts.
+- **Strategy and backtesting:** strategy definitions, simulation, costs, validation and lifecycle.
+- **Portfolio and risk:** holdings, exposure, position sizing, risk limits, stress tests and independent vetoes.
+- **Governance and operations:** compliance, security, audit, observability, backup and incident response.
 
-Artifacts are written to
-`data/processed/models/{model_version}/` and
-`data/processed/models/experiments/{experiment_id}/`. See
-`docs/BASELINE_MODEL_IMPLEMENTATION.md` for the artifact contract,
-configuration, metrics, and reproducibility details.
+### Fast and asynchronous processing paths
 
-## Backtesting (Evaluation)
+The target architecture separates two workloads:
 
-Evaluate a trained baseline over a frozen dataset split (static backtest) or
-across expanding-window walk-forward folds (per-fold retraining with
-label-overlap purge):
+- **Quantitative path:** market event → normalization and quality checks → deterministic features/signals → risk evaluation → decision-support output. This path must not depend on an LLM response for every market tick.
+- **AI/research path:** scheduled or event-triggered task → CEO planning → bounded specialist work → evidence collection → review/approval → persisted result.
 
-```bash
-# Static backtest on the dataset's TEST split
-python -m scripts.run_backtest --ticker AAPL --dataset-version v0.1 \
-  --model logistic_regression --model-version <model-version> --split test
+## AI organization: Personal Quant OS
 
-# Expanding-window walk-forward
-python -m scripts.run_backtest --ticker AAPL --dataset-version v0.1 \
-  --model logistic_regression --walk-forward
+Personal Quant OS is the planned intelligence and operating layer inside Trader King. It is not intended to become a separate, disconnected application.
 
-# Built-in cost/slippage scenario study (BASE/LOW_COST/HIGH_COST/STRESSED_SLIPPAGE)
-python -m scripts.run_backtest --ticker AAPL --model-version <model-version> --scenarios
-```
+### Executive role identities
 
-Outputs (trade ledger, financial metrics vs. buy-and-hold, report) are
-written under `backtests/{run_id}/`; scenario comparisons land in
-`backtests/{study_id}/scenario_summary.json`. See
-`docs/EVALUATION_BACKTESTING_IMPLEMENTATION.md` for the output contract and
-current limitations.
+| Role | Responsibility |
+|---|---|
+| CEO | Master orchestration, planning, delegation and reporting |
+| CIO | Investment research and portfolio mandate |
+| CTO | Technology, architecture and engineering |
+| CRO | Independent risk control and veto |
+| COO | Operational coordination |
+| CMO | Chief Market Officer — market intelligence |
+| CFO | Capital accounting, costs and charges |
+| CDO | Data quality, lineage and governance |
+| CAIO | AI/model lifecycle and evaluation |
+| CCO | Compliance and regulatory controls |
 
-Finance AI is a pipeline that transforms historical financial data into validated predictions through a clean, auditable, leak-free process.
+### Specialist role identities
 
-```
-Raw Data → Clean → Features → Labels → Dataset → Model → Backtest → Predictions
-```
+1. Data Intelligence & Stewardship
+2. Market Regime & Macro Intelligence
+3. News, Events & Fundamental Intelligence
+4. Market Microstructure & Liquidity
+5. Quant Research & Alpha Discovery
+6. Hypothesis & Experiment Design
+7. Forecasting & Model Selection
+8. Strategy Engineering & Sandbox
+9. Research Memory & Knowledge Intelligence
+10. Independent Validation
+11. Model Risk & Governance
+12. Adversarial Strategy Red Team
+13. Compliance & Market Integrity
+14. Portfolio Construction & Capital Allocation
+15. Execution Intelligence & Transaction Costs
+16. Trade Attribution & Strategy Lifecycle
+17. Cybersecurity & AI Agent Safety
+18. SRE, Infrastructure & Incident Response
 
-## MVP Roadmap
+These are **role identities**, not a requirement to keep 28 independent LLM processes running continuously. Agent activation should be event-driven and bounded by task scope, permissions, budget, deadlines and explicit stop conditions.
 
-| Phase | Description | Status |
-|-------|-------------|--------|
-| 1. Foundation | Documentation, standards, structure | ✅ Complete |
-| 2. Data Layer | Ingestion, validation, cleaning | ✅ Ingestion + cleaning implemented |
-| 3. Feature Layer | Deterministic feature engineering | ✅ Implemented (52 features, `src/features/`) |
-| 4. Dataset Layer | Label generation, dataset builder, chronological splits | ✅ Implemented (`src/labels/` + `src/dataset/`) |
-| 5. Model Layer | Baseline training; walk-forward evaluation remains separate | ✅ Baseline implemented |
-| 6. Evaluation | Static + walk-forward backtesting, metrics, reports | ✅ Implemented (M08, `src/backtest/`) |
-| 7. API | Prediction serving endpoint | ✅ Implemented (M09, `src/api/`) |
-| 8. Dashboard | Results visualization | ✅ Implemented (M10, `dashboard/`) |
-| 9. Integration & QA | E2E research run, audits, GO/NO-GO | ✅ Complete (M11 — GO) |
+### Planned agent control plane
 
-## High-Level Architecture
+- Persistent agent and task identities.
+- Role-specific tool permissions and scoped credentials.
+- Durable workflow execution, retries, cancellation and recovery.
+- Structured inputs and outputs with evidence references.
+- User-specific research memory with access and retention policies.
+- Human-in-the-loop clarification and approval checkpoints.
+- Model/provider routing behind a replaceable gateway.
+- Evaluation, traceability, token/cost budgets and audit history.
+- Sandboxed execution for any future code or research worker.
 
-```
-┌──────────┐   ┌──────────┐   ┌──────────┐   ┌──────────┐
-│   Data   │──▶│Processing│──▶│ Feature  │──▶│ Dataset  │
-└──────────┘   └──────────┘   └──────────┘   └──────────┘
-                                                      │
-┌──────────┐   ┌──────────┐   ┌──────────┐          │
-│    UI    │◀──│   API    │◀──│Evaluation│◀──┌──────┴─────┐
-└──────────┘   └──────────┘   └──────────┘   │   Model    │
-                                              └────────────┘
-```
+The research blueprint proposes Temporal for durable workflows and a Python agent-framework adapter for bounded reasoning/collaboration. These remain architectural proposals until implemented and tested. See [MPFM Autonomous Multi-Agent Execution Blueprint](docs/research/MPFM_AUTONOMOUS_MULTI_AGENT_EXECUTION_BLUEPRINT.md).
 
-## Development Principles
+## Market data and broker integrations
 
-1. **No future information leakage** — features never see future data
-2. **Chronological splits always** — train < val < test in time
-3. **Reproducible experiments** — seeds, versions, config snapshots
-4. **Configuration over hardcoding** — YAML-driven everything
-5. **Test before ship** — no untested code in `src/`
+### Target source categories
 
-## Repository Structure
+| Category | Intended use |
+|---|---|
+| Broker APIs | User-authorized account, portfolio, order and permitted market-data access |
+| Licensed exchange feeds | Exchange market data, depth and broader research where contracted |
+| Historical data providers | Reproducible historical research and backtesting |
+| Fundamentals and corporate data | Point-in-time company financials, filings and corporate events |
+| Financial news | Licensed headlines, announcements and event intelligence |
+| Macro sources | RBI, MoSPI and global macroeconomic series |
+| Commodity data | MCX market data and relevant reference series |
+| Global market sources | International indices, FX, rates, energy and metals where licensed |
 
-```
-finance-ai-mvp/
-├── docs/           ← All documentation
-├── config/         ← YAML configuration files
-├── src/            ← Source code
-├── tests/          ← Test suite
-├── scripts/        ← Utility scripts
-├── data/           ← Data (raw, interim, processed)
-├── notebooks/      ← Exploration notebooks
-├── experiments/    ← Experiment logs
-├── models/         ← Model artifacts (gitignored)
-└── reports/        ← Generated reports
-```
+### Broker integration candidates
 
-## Setup
+Initial priorities are **Zerodha/Kite, Upstox, Angel One/SmartAPI and Groww**, with Dhan and FYERS among the additional candidates. Further providers can be evaluated through the same adapter contract.
 
-```bash
-git clone <repository-url>
-cd finance-ai-mvp
+These are integration targets, not a claim that all adapters are implemented or all account permissions are available. Each broker must be assessed independently for authentication, token lifecycle, supported segments, market-data capability, rate/connection limits, order types, account permissions and regulatory requirements.
+
+### Two separate integration planes
+
+**Broker/account plane**
+- Account identity and authorization.
+- Funds, margins, holdings and positions.
+- User-scoped order and fill visibility.
+- Order lifecycle only where the specific broker integration and permissions support it.
+- Reconciliation of broker state with internal records.
+
+**Market-data plane**
+- Historical bars and corporate actions.
+- Live quotes, trades and depth where licensed.
+- Indices, sectors and benchmarks.
+- Derivatives, options and open-interest data where available.
+- Fundamentals, filings, news, macro and event records.
+
+A broker connection does not automatically grant market-wide data rights. Unified portfolio visibility does not make funds or margins transferable between brokers.
+
+### Data entitlement register
+
+Before enabling a provider, record:
+
+- Provider, product, exchange, segment and data fields.
+- Personal, internal research, commercial display, non-display and redistribution rights.
+- Model-training and derived-data permissions.
+- Historical retention and user/device limits.
+- Rate limits, latency and availability commitments.
+- Contract evidence, fees, renewal dates and restrictions.
+
+Do not scrape around provider restrictions or treat a broker's user token as a substitute for an exchange/data-vendor licence.
+
+## Technology stack
+
+The following reflects the current repository plus explicitly identified target extensions.
+
+| Layer | Technology | Status |
+|---|---|---|
+| Web application | Next.js App Router, React 19, TypeScript | Present |
+| UI and styling | Tailwind CSS, Radix UI, Framer Motion, Lucide React | Present |
+| Shared contracts | TypeScript and Zod | Present |
+| Product API | NestJS 11 | Present |
+| ORM and relational model | Prisma and PostgreSQL schema | Present; PostgreSQL runtime requires configuration |
+| Local development persistence | Local JSON store fallback | Present |
+| Research API | Python FastAPI | Present; research mode |
+| Quant/data processing | Python, pandas, NumPy, PyArrow | Present |
+| ML research | scikit-learn, XGBoost, LightGBM, PyTorch temporal model | Present in research dependencies |
+| Charts | ECharts; existing chart components | Present |
+| Client/server data | TanStack Query, Zustand, WebSocket client | Present |
+| Research artifacts | CSV, Parquet, JSON and JSONL | Present |
+| Analytics store | ClickHouse | Target extension; not assumed deployed |
+| Cache/coordination | Redis | Target extension; not assumed deployed |
+| Durable workflows | Temporal | Proposed extension |
+| Event streaming | Kafka / Redpanda | Optional target extension, subject to measured need |
+| Model experiment tracking | MLflow | Candidate extension; not assumed integrated |
+| Observability | Prometheus, Grafana, OpenTelemetry | Target platform direction; distinguish from existing Python operations engine |
+| High-performance components | Rust where justified by profiling | Optional future extension |
+
+## Repository structure
+
+~~~
+Finance-Ai/
+├── apps/
+│   ├── web/                  # Next.js Trader King application
+│   └── api/                  # NestJS product API and Prisma schema
+├── packages/
+│   └── contracts/            # Shared TypeScript / Zod contracts
+├── src/                      # Python research and inference engine
+│   ├── api/
+│   ├── backtest/
+│   ├── cleaning/
+│   ├── data/
+│   ├── dataset/
+│   ├── drift/
+│   ├── ensemble/
+│   ├── features/
+│   ├── labels/
+│   ├── model/
+│   ├── multimodal/
+│   ├── operations/
+│   ├── pipeline/
+│   ├── registry/
+│   ├── retraining/
+│   └── temporal/
+├── dashboard/                # Retained React/Vite research dashboard
+├── config/                   # Python YAML configuration
+├── data/                     # Local research data (not source-controlled outputs)
+├── docs/
+│   ├── adr/
+│   └── research/
+├── scripts/                  # Python pipeline, model and operations CLIs
+├── tests/                    # Python test suite
+├── backtests/                # Local backtest artifacts
+├── reports/                  # Local generated reports
+├── requirements.txt
+├── package.json              # npm workspaces and root scripts
+└── README.md
+~~~
+
+The structure above is a high-level map. Some directories contain additional modules, tests and implementation documents. Do not commit credentials, private datasets, generated model weights or local account data.
+
+## Getting started
+
+### Prerequisites
+
+- Git
+- Node.js 20 or newer
+- npm (the repository uses npm workspaces)
+- Python 3.10 or newer for the research engine
+- PostgreSQL only if using the PostgreSQL persistence mode
+- Optional provider credentials only when a specific licensed integration is being configured
+
+### 1. Clone the repository
+
+~~~bash
+git clone https://github.com/rudraksha127/Finance-Ai.git
+cd Finance-Ai
+~~~
+
+### 2. Install the JavaScript workspace dependencies
+
+~~~bash
+npm install
+~~~
+
+### 3. Configure local environment
+
+~~~bash
+cp .env.example .env
+~~~
+
+On Windows PowerShell:
+
+~~~powershell
+Copy-Item .env.example .env
+~~~
+
+The example configuration defaults to local development persistence. Review .env.example before starting. Replace local placeholder secrets with strong values for any shared or deployed environment. Never commit .env or provider credentials.
+
+### 4. Start the Next.js and NestJS applications
+
+~~~bash
+npm run dev
+~~~
+
+The root script starts both workspaces:
+
+- Web application: http://localhost:3000
+- NestJS API: http://localhost:4000
+
+You can also start them separately:
+
+~~~bash
+npm run dev:web
+npm run dev:api
+~~~
+
+### 5. Optional: use PostgreSQL
+
+The NestJS persistence layer supports a local JSON development store and a Prisma/PostgreSQL mode.
+
+To use PostgreSQL:
+
+1. Provision a PostgreSQL database.
+2. Set PERSISTENCE_MODE=postgres.
+3. Set a valid DATABASE_URL in .env.
+4. Generate the Prisma client and apply the repository migrations.
+
+~~~bash
+npm run prisma:generate --workspace=@trader-king/api
+npx prisma migrate deploy --schema apps/api/prisma/schema.prisma
+~~~
+
+Do not treat the local JSON fallback as production multi-user persistence. Validate migrations, backups, transaction behavior and isolation before deployment.
+
+## Running the Python research engine
+
+The Python engine is a separate application from the Next.js/NestJS product layer.
+
+### 1. Create a virtual environment
+
+~~~bash
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+~~~
+
+Activate it:
+
+~~~bash
+# macOS / Linux
+source .venv/bin/activate
+
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+~~~
+
+### 2. Install Python dependencies
+
+~~~bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
-cp .env.example .env             # optional; defaults are safe
-```
+~~~
 
-## Configuration
+### 3. Run the controlled data pipeline
 
-Configuration is YAML under `config/` (see `src/config/loader.py`):
+Start with a dry run to inspect the planned work:
 
-- `config/default.yaml` — base configuration (always loaded)
-- `config/{environment}.yaml` — optional overlay, selected by `ENVIRONMENT`
-  (`development` | `testing` | `production`; default `development`)
-- Environment variables override specific keys: `ENVIRONMENT`, `LOG_LEVEL`,
-  `LOG_FORMAT` (documented in `.env.example`)
-
-No secrets belong in YAML or source code — secrets arrive via environment
-variables. The MVP stores data as files (ADR-0005); no `DATABASE_URL` is
-needed until the Phase-2 PostgreSQL milestone.
-
-## Running the Foundation
-
-```bash
-# Verify configuration loads (optional smoke check)
-python -c "from src.config.loader import load_config; print(load_config())"
-
-# 1. Ingest historical data (Milestone 02)
-python -m scripts.run_ingest --ticker AAPL --start 2025-01-02 --end 2025-01-10
-
-# 2. Clean + quality score -> data/interim (Milestone 03; run programmatically
-#    via src.cleaning.pipeline.CleaningPipeline — no standalone CLI)
-
-# 3. Generate the 52-feature dataset (Milestone 04)
-python -m scripts.run_features --ticker AAPL
-
-# 4. Generate direction labels (Milestone 05)
-python -m scripts.run_labels --ticker AAPL
-```
-
-## Verified MVP Workflow (Milestone 11)
-
-The exact command chain verified end-to-end on 2026-09-08 (AAPL daily,
-versions v0.3). Feature/label/dataset/model versions must be passed
-explicitly once newer artifacts exist than the configured defaults:
-
-```bash
-# 1. Ingest historical data
-python -m scripts.run_ingest --ticker AAPL --start 2026-08-24 --end 2026-09-04
-
-# 2. Build cleaned data (quality score + audit; raw tier never modified)
-python -c "from src.config.loader import load_config; from src.cleaning.pipeline import CleaningPipeline; from src.logging.logger import configure_from_config; c=load_config(); configure_from_config(c); print(CleaningPipeline(c).run('AAPL','1d').output_file)"
-
-# 3. Generate features (52 approved features)
-python -m scripts.run_features --ticker AAPL --feature-version v0.3
-
-# 4. Generate labels (UP/DOWN/HOLD, 5-day horizon)
-python -m scripts.run_labels --ticker AAPL --label-version v0.3
-
-# 5. Build the versioned dataset (chronological TRAIN/VAL/TEST)
-python -m scripts.run_dataset --ticker AAPL --feature-version v0.3 --label-version v0.3 --output-version v0.3
-
-# 6. Train the baseline model
-python -m scripts.run_model --model logistic_regression --dataset-version v0.3 --feature-version v0.3 --label-version v0.3 --model-version logistic_regression_v0.3
-
-# 7. Run the backtest (static on TEST; add --walk-forward for folds)
-python -m scripts.run_backtest --ticker AAPL --dataset-version v0.3 --feature-version v0.3 --label-version v0.3 --model-version logistic_regression_v0.3 --split test
-
-# 8. Start the inference API (http://127.0.0.1:8000 — /predict, /health, /ready, /model/info, /version)
-python -m scripts.run_api
-
-# 9. Start the dashboard (separate terminal; http://localhost:5173, proxies /api/* to :8000)
-cd dashboard && npm run dev
-```
-
-Every stage is idempotent and conflict-protected: re-running identical work
-is a byte-stable no-op, and material changes require a new version.
-
-## Autonomous Data Pipeline (Post-MVP 01)
-
-Incremental, scheduler-driven data growth reusing the existing engines
-(no second implementations). Watermark-based: each run ingests only the
-missing/new range, cleans, regenerates features/labels, publishes a new
-immutable dataset version when content changed, runs the quality gate,
-records the run, and advances the watermark only on full success.
-
-```bash
-# Manual trigger (same code path as a scheduled cron run)
-python -m scripts.run_pipeline --instrument AAPL
-
-# Explicit range
-python -m scripts.run_pipeline --instrument AAPL --from 2026-09-01 --to 2026-09-05
-
-# Plan without side effects
+~~~bash
 python -m scripts.run_pipeline --instrument AAPL --dry-run
+~~~
 
-# Scheduled: add to crontab (the CLI is the scheduler's entry point)
-# 15 20 * * 1-5  cd /path/to/finance-ai-mvp && .venv/Scripts/python -m scripts.run_pipeline --instrument AAPL
-```
+Run the pipeline when the configured source, date range and local environment are ready:
 
-Configuration: `pipeline:` section in `config/default.yaml` (lookback,
-overlap, retries, quality gate, gap tolerance, instruments). State:
-`data/pipeline/watermarks.json` (checkpoints), `data/pipeline/runs/*.json`
-(run records), `data/pipeline/locks/` (concurrency locks). See
-`docs/AUTONOMOUS_DATA_PIPELINE_IMPLEMENTATION.md` for design, recovery,
-and limitations.
+~~~bash
+python -m scripts.run_pipeline --instrument AAPL
+~~~
 
-## Temporal Model (Post-MVP 06)
+The pipeline reuses the existing ingestion, cleaning, feature, label and dataset engines. It uses watermarks, bounded retries, locking, quality gates and run records. Read [Autonomous Data Pipeline Implementation](docs/AUTONOMOUS_DATA_PIPELINE_IMPLEMENTATION.md) before scheduling recurring jobs.
 
-One compact single-layer LSTM trained on causal sequences from the SAME
-versioned datasets as the baseline models (same features, labels, target,
-metrics, registry, backtest). Sequences contain only observations up to and
-including their end row; sequences never cross split boundaries. Normalization
-is fit on TRAIN only and persisted inside the artifact. Early stopping monitors
-validation loss only. Inference uses a torch-free numpy forward pass so the
-backtest/API processes never import torch (Windows DLL conflict mitigation).
+### 4. Train, evaluate and inspect
 
-```bash
-# Train the temporal model on a versioned dataset
-python -m scripts.run_temporal --dataset-version v0.3 --feature-version v0.3 --label-version v0.3
+The engine also provides explicit commands for individual research stages. The exact feature, label, dataset and model versions must be kept compatible.
 
-# Small sequence-length experiment (validation-only selection; final test untouched)
-python -m scripts.run_temporal --sequence-length-experiment 5 10 20
+~~~bash
+# Generate features and labels from prepared/cleaned data
+python -m scripts.run_features --ticker AAPL
+python -m scripts.run_labels --ticker AAPL
 
-# Backtest through the EXISTING backtest engine (no new backtester)
-python -m scripts.run_backtest --ticker AAPL --model-version temporal_lstm_v0.1 \
-  --dataset-version v0.3 --feature-version v0.3 --label-version v0.3
-```
+# Build a versioned dataset
+python -m scripts.run_dataset --ticker AAPL
 
-The temporal model is registered as CANDIDATE via the existing registry
-(`python -m scripts.run_registry --list`); it is never activated automatically.
-Interpretability is limited (documented honestly; no attention visualizations).
-Research-only: weak validation metrics on the small MVP dataset are reported
-as-is, never tuned against the test set. See
-`docs/TEMPORAL_MODEL_IMPLEMENTATION.md`.
+# Train a baseline model against an existing dataset version
+python -m scripts.run_model --model logistic_regression --dataset-version v0.3
 
-## Multimodal Data (Post-MVP 08)
+# List model registry records
+python -m scripts.run_registry --list
+~~~
 
-Point-in-time external data layer (fundamentals + events/news) with STRICT
-availability semantics: every record carries event/publication/ingestion/
-**availability** timestamps, and a prediction at time T sees only records with
-`availability_timestamp <= T`. No licensed fundamentals/news source is
-currently approved, so the layer runs on deterministic offline fixtures
-(research mode; no network access) — wiring a provider later means adding one
-adapter. Event type taxonomy, dedup, and restatement policy ("first
-publication is truth") are documented in
-`docs/MULTIMODAL_FINANCE_DATA_IMPLEMENTATION.md`.
+The standalone feature/label commands assume their required cleaned inputs and sufficient warm-up history already exist. Follow the relevant implementation blueprints and version metadata rather than copying version values blindly.
 
-```python
-from pathlib import Path
-from src.multimodal.sources import load_fixture
-from src.multimodal.features import build_multimodal_features
+### 5. Start the Python research API
 
-records = load_fixture(Path("data/external/fixtures/multimodal_reference.json"))
-features = build_multimodal_features(market_frame, records, instrument="AAPL")
-```
+~~~bash
+python -m scripts.run_api
+~~~
 
-All six mandatory leakage tests (publication-time, future news, future filing,
-as-of, dataset extension, same-day timing) pass. `feature_set_v0.2` is
-additive — the market-only v0.1 feature set is never mutated.
+By default, the research API is served at http://127.0.0.1:8000. Its documented endpoints include health/readiness, prediction, model/version information and read-only research data.
 
-## Testing
+To connect the NestJS application to the Python service, configure:
 
-```bash
-pytest tests/ -v                      # full suite
-pytest tests/ --cov=src --cov-report=term-missing   # coverage
-```
+~~~dotenv
+ML_ENGINE_URL=http://127.0.0.1:8000
+ML_ENGINE_TIMEOUT_MS=2500
+~~~
 
-## Code Quality
+The NestJS bridge must continue to expose clear provenance and timeouts. If the Python service is offline, demo responses must remain explicitly labelled.
 
-```bash
+### 6. Retained Vite research dashboard
+
+The original research dashboard in dashboard/ is retained while the Next.js product experience evolves. It is not part of the root npm workspaces.
+
+~~~bash
+cd dashboard
+npm ci
+npm run dev
+~~~
+
+The dashboard's documented local development address is http://localhost:5173. Its research-mode restrictions and read-only data contracts are described in [UI_UX_BLUEPRINT.md](docs/UI_UX_BLUEPRINT.md).
+
+## Quality and testing
+
+Run the JavaScript monorepo checks from the repository root:
+
+~~~bash
+npm run typecheck
+npm test
+npm run lint
+npm run build
+~~~
+
+Run the Python research test suite:
+
+~~~bash
+pytest tests/ -v
+~~~
+
+Optional Python quality checks:
+
+~~~bash
 black --check src tests scripts
 isort --check-only src tests scripts
 ruff check src tests scripts
-```
+~~~
 
-## Documentation
+For a meaningful change, add or update:
+
+- Unit tests for domain rules and calculations.
+- Contract tests for module/provider boundaries.
+- Integration tests for persistence, API and ML-bridge behavior.
+- Temporal/leakage tests for market and model data.
+- Failure-injection tests for retries, stale sources and partial failures.
+- End-to-end tests for user-critical workflows.
+- Documentation and acceptance criteria.
+
+The historical Python MVP QA result is documented in [MVP Integration QA Report](docs/MVP_INTEGRATION_QA_REPORT.md). It records a verified research workflow at the time of that run; it is not a substitute for running the current repository's complete test and build commands.
+
+## Security, risk and data rights
+
+This is financial software. Safety and data integrity are core product requirements.
+
+### Research and model integrity
+
+- Preserve immutable raw inputs where source terms permit.
+- Record source, event, publication, ingestion and availability timestamps.
+- Use availability time for point-in-time joins.
+- Keep train, validation and test periods chronological.
+- Prevent future-data leakage in features, labels and evaluation.
+- Include transaction costs and slippage in backtests.
+- Separate ML classification metrics from financial performance.
+- Preserve weak and negative research results.
+- Never promote a candidate model solely because it is newer.
+- Label historical simulations and estimated probabilities accurately.
+
+### Trading and authorization
+
+- Current product architecture is research/decision-support focused.
+- Broker settings currently describe read-only synchronization.
+- No autonomous order-placement capability is claimed as implemented.
+- A future execution subsystem requires a separately reviewed order state machine, broker capability checks, deterministic pre-trade risk gates, owner authorization, audit trail, reconciliation and emergency kill switch.
+- CRO risk controls and compliance/security restrictions must be independent of CEO/agent orchestration.
+- AI models must not directly bypass deterministic authorization or risk controls.
+
+### Credentials and user data
+
+- Keep secrets in environment variables or an approved encrypted secret store.
+- Never commit API keys, broker tokens, passwords, OTPs or private user/account data.
+- Scope broker credentials to the minimum permissions needed.
+- Isolate user accounts, portfolios, workspaces and research memory.
+- Log access and security-sensitive actions without exposing secrets.
+- Define backup, restore, retention and deletion procedures before production use.
+
+### Market-data licensing
+
+Exchange and vendor data can carry distinct display, non-display, storage, model-training and redistribution rights. Verify written entitlements for each provider and use case before enabling a feed. A successful API request does not prove a right to store, train on, display or redistribute the returned data.
+
+### No financial guarantee
+
+Trader King is a research and decision-support project. Model probabilities and historical backtests do not guarantee future outcomes. Nothing in this repository is a promise of return or a substitute for professional financial, legal or tax advice.
+
+## Development roadmap
+
+The goal is to evolve the repository in controlled increments without losing existing functionality.
+
+| Stage | Focus | Intended outcome |
+|---|---|---|
+| 0. Baseline audit | Route, endpoint, schema, dependency and test inventory | Verified baseline and capability traceability |
+| 1. Modular foundation | Shared contracts, module boundaries, provider ports, feature flags and migrations | Safe extension points |
+| 2. Product workspace | Executive command center, workspace layouts and navigation | Unified Trader King experience |
+| 3. Market/data integrations | Licensed historical/live sources, normalization, entitlements and monitoring | Trusted source layer |
+| 4. Brokerage and portfolio | Broker adapters, account sync, portfolio and reconciliation | Unified account visibility |
+| 5. Quant and strategy | Research integration, model lifecycle, strategy registry and validation | End-to-end research lifecycle |
+| 6. Risk and governance | Independent controls, approvals, policies and audit | Enforced operating boundaries |
+| 7. Personal Quant OS | CEO, executive roles, specialist agents, memory and durable workflow runtime | Bounded autonomous research organization |
+| 8. Paper and forward testing | Replay, paper trading, operational acceptance | Evidence before any live capability |
+| 9. Controlled execution research | Separate regulatory, broker and risk architecture review | Decision on whether and how live execution may be enabled |
+| 10. Scale and enterprise | Tenant isolation, deployment hardening, APIs and institutional controls | Commercial/enterprise readiness assessment |
+
+The MPFM research backlog preserves the agreed **D0 → D1 → D2 → D3 → D4** execution order. Do not reorder dependent work without updating the architecture decision and its acceptance criteria.
+
+## Documentation map
+
+### Product and platform architecture
 
 | Document | Purpose |
-|----------|---------|
-| `docs/PRD_MVP.md` | **MVP Product Requirements Document** — single source of truth |
-| `docs/SYSTEM_ARCHITECTURE.md` | **System Architecture Blueprint** — technical design |
-| `docs/DATA_ARCHITECTURE.md` | **Data Architecture & Database Blueprint** — schema and data lifecycle |
-| `docs/DATA_INGESTION_BLUEPRINT.md` | **Data Ingestion Engine Blueprint** — ingestion pipeline design |
-| `docs/DATA_CLEANING_VALIDATION.md` | **Data Cleaning & Validation Blueprint** — cleaning, validation, quality scoring |
-| `docs/DATA_CLEANING_ENGINE_IMPLEMENTATION.md` | Milestone 03 implementation report |
-| `docs/FEATURE_ENGINEERING_BLUEPRINT.md` | **Feature Engineering Blueprint** — feature design and leakage prevention |
-| `docs/FEATURE_ENGINE_IMPLEMENTATION.md` | Milestone 04 implementation report |
-| `docs/FEATURE_CATALOG.md` | **Feature Catalog** — 52 MVP feature specifications |
-| `docs/LABEL_GENERATION_BLUEPRINT.md` | **Label Generation Blueprint** — target definition and leakage prevention |
-| `docs/LABEL_ENGINE_IMPLEMENTATION.md` | Milestone 05 implementation report |
-| `docs/DATASET_BUILDER_BLUEPRINT.md` | **Dataset Builder Blueprint** — versioned dataset creation and walk-forward splits |
-| `docs/PROJECT_BIBLE.md` | Canonical project document |
-| `docs/ENGINEERING_CONSTITUTION.md` | Engineering standards |
-| `docs/ARCHITECTURE_PRINCIPLES.md` | Layer definitions |
-| `docs/DATASET_BUILDER_IMPLEMENTATION.md` | Milestone 06 implementation report |
-| `docs/BASELINE_MODEL_BLUEPRINT.md` | **Baseline Model Blueprint** — LR + RF baselines and input contract |
-| `docs/BASELINE_MODEL_IMPLEMENTATION.md` | Milestone 07 implementation report |
-| `docs/TRAINING_PIPELINE_BLUEPRINT.md` | **Training Pipeline Blueprint** — experiment management and reproducibility |
-| `docs/EVALUATION_BACKTESTING_BLUEPRINT.md` | **Evaluation & Walk-Forward Backtesting Blueprint** |
-| `docs/EVALUATION_BACKTESTING_IMPLEMENTATION.md` | Milestone 08 implementation report |
-| `docs/RISK_DECISION_ENGINE_BLUEPRINT.md` | **Risk & Decision Engine Blueprint** |
-| `docs/INFERENCE_API_BLUEPRINT.md` | **Prediction & Inference API Blueprint** (Milestone 09) |
-| `docs/UI_UX_BLUEPRINT.md` | **Dashboard UI/UX Blueprint** (Milestone 10) |
-| `docs/INFERENCE_API_IMPLEMENTATION.md` | Milestone 09 implementation report |
-| `docs/DASHBOARD_IMPLEMENTATION.md` | Milestone 10 implementation report |
-| `docs/MVP_INTEGRATION_QA_REPORT.md` | **Milestone 11 — authoritative integration & QA report (GO)** |
-| `docs/MVP_RELEASE_NOTES.md` | MVP release notes (capabilities, versions, reproducibility) |
-| `docs/AUTONOMOUS_DATA_PIPELINE_IMPLEMENTATION.md` | Post-MVP 01 — autonomous data pipeline |
-| `docs/DRIFT_DETECTION_IMPLEMENTATION.md` | Post-MVP 02 — drift detection engine |
-| `docs/AUTONOMOUS_RETRAINING_IMPLEMENTATION.md` | Post-MVP 03 — autonomous retraining |
-| `docs/MODEL_REGISTRY_IMPLEMENTATION.md` | Post-MVP 04 — model registry & safe promotion |
-| `docs/OBSERVABILITY_OPERATIONS_IMPLEMENTATION.md` | Post-MVP 05 — observability & operations |
-| `docs/TEMPORAL_MODEL_IMPLEMENTATION.md` | Post-MVP 06 — temporal LSTM model |
-| `docs/ENSEMBLE_CALIBRATION_IMPLEMENTATION.md` | Post-MVP 07 — ensemble & probability calibration |
-| `docs/MULTIMODAL_FINANCE_DATA_IMPLEMENTATION.md` | Post-MVP 08 — multimodal finance data (point-in-time) |
-| `docs/DECISIONS.md` | Architecture decision records |
-| `docs/CURRENT_STATE.md` | Current repository status |
+|---|---|
+| [ADR-0031 — Trader King Platform Stack](docs/adr/ADR-0031-trader-king-platform-stack.md) | Accepted Next.js, NestJS, PostgreSQL and Python ML-bridge decision |
+| [System Architecture](docs/SYSTEM_ARCHITECTURE.md) | Python research-system architecture |
+| [Architecture Principles](docs/ARCHITECTURE_PRINCIPLES.md) | Layer responsibilities and engineering rules |
+| [Current State](docs/CURRENT_STATE.md) | Existing research-engine implementation status |
+| [Engineering Constitution](docs/ENGINEERING_CONSTITUTION.md) | Coding and data-integrity standards |
+| [Project Bible](docs/PROJECT_BIBLE.md) | Canonical project reference |
 
+### Data, models and research
 
----
+| Document | Purpose |
+|---|---|
+| [Data Architecture](docs/DATA_ARCHITECTURE.md) | Data lifecycle and storage design |
+| [Data Ingestion Blueprint](docs/DATA_INGESTION_BLUEPRINT.md) | Historical source ingestion |
+| [Feature Catalog](docs/FEATURE_CATALOG.md) | Approved feature definitions |
+| [Dataset Builder Blueprint](docs/DATASET_BUILDER_BLUEPRINT.md) | Versioned datasets and chronological splits |
+| [Baseline Model Blueprint](docs/BASELINE_MODEL_BLUEPRINT.md) | Baseline model design |
+| [Evaluation & Backtesting Blueprint](docs/EVALUATION_BACKTESTING_BLUEPRINT.md) | Backtest and walk-forward methodology |
+| [Risk Decision Engine Blueprint](docs/RISK_DECISION_ENGINE_BLUEPRINT.md) | Research decision and risk semantics |
+| [MPFM Research Master](docs/research/MPFM_RESEARCH_MASTER.md) | MPFM research direction and evidence |
+| [Trading System Design](docs/research/FINANCE_AI_TRADING_SYSTEM_DESIGN.md) | Personal multi-market trading intelligence proposal |
 
-## MPFM Research Workspace
+### Product integration and AI extensions
 
-The repository's living research records are maintained separately from implementation reports:
+| Document | Purpose |
+|---|---|
+| [Market Data & Broker Integration Research](docs/research/MARKET_DATA_AND_BROKER_INTEGRATION.md) | Provider capabilities, data rights and integration gaps |
+| [Multi-Agent Execution Blueprint](docs/research/MPFM_AUTONOMOUS_MULTI_AGENT_EXECUTION_BLUEPRINT.md) | Proposed Personal Quant OS agent control plane |
+| [Development Backlog](docs/research/DEVELOPMENT_BACKLOG.md) | Workstreams and D0–D4 dependency order |
+| [Research Hub](docs/research/README.md) | Index of ongoing research |
+| [UI/UX Blueprint](docs/UI_UX_BLUEPRINT.md) | Original research dashboard UX requirements |
+| [MVP Integration QA Report](docs/MVP_INTEGRATION_QA_REPORT.md) | Historical end-to-end research QA evidence |
+| [MVP Release Notes](docs/MVP_RELEASE_NOTES.md) | Research MVP release details |
 
-- [Research hub](docs/research/README.md)
-- [MPFM research master](docs/research/MPFM_RESEARCH_MASTER.md)
-- [Prediction-model research ledger](docs/research/PREDICTION_MODEL_RESEARCH.md)
-- [Market data & broker integration research](docs/research/MARKET_DATA_AND_BROKER_INTEGRATION.md)
-- [Development backlog D0–D4](docs/research/DEVELOPMENT_BACKLOG.md)
-- [Dated research log](docs/research/RESEARCH_LOG.md)
+## Contributing
 
-These documents distinguish implemented code, measured results, proposals and external dependencies. The primary objective is reliable out-of-sample market prediction; planned data sources and broker UI concepts are not represented as completed integrations.
+This repository is evolving from a research platform into a larger financial intelligence product. Changes should be incremental, reviewable and evidence-backed.
+
+Before adding or changing a capability:
+
+1. Inspect the existing implementation and relevant architecture decisions.
+2. Check whether an authoritative module or data source already exists.
+3. Define the domain owner, contracts, dependencies and failure behavior.
+4. Add tests and acceptance criteria before marking the capability complete.
+5. Preserve existing research artifacts, model versions and audit history.
+6. Update the relevant documentation and implementation status.
+7. Keep demo, planned, blocked and production-integrated capabilities clearly distinguished.
+
+Avoid speculative abstractions, premature microservices and duplicate registries or monitoring systems. Prefer a modular monolith with ports/adapters until measured requirements justify a separate service.
+
+## License
+
+A repository-level LICENSE file was not present in the inspected repository tree when this README was updated. Do not assume that public visibility grants permission to reuse the code or research artifacts. Add an explicit license or contact the repository owner for permission before redistribution or reuse.
