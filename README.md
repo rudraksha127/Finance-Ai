@@ -649,6 +649,7 @@ The MPFM research backlog preserves the agreed **D0 → D1 → D2 → D3 → D4*
 ## Documentation map
 
 ### Product and platform architecture
+| [Trader King Product Documentation](docs/product/README.md) | Master index for the complete product, architecture, research, security, data, UI/UX and delivery documentation programme |
 
 | Document | Purpose |
 |---|---|
