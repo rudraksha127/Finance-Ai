@@ -47,8 +47,9 @@ A page, mockup, interface, provider documentation page or architecture diagram d
 | [Repository Baseline Audit](REPOSITORY_BASELINE_AUDIT.md) | Current route/API/schema/test inventory, code-level risks and remediation order | Initial static audit; runtime verification pending |
 | [Security Threat Model](SECURITY_THREAT_MODEL.md) | Trust boundaries, STRIDE analysis, source-derived security findings, agent security controls and release gates | Initial source-derived model; runtime testing pending |
 | [API Endpoint Audit](API_ENDPOINT_AUDIT.md) | All 100 REST handlers, access boundaries, runtime validation, service/persistence behavior and API remediation backlog | Initial static endpoint audit; contract tests pending |
+| [Data Architecture & Governance](DATA_ARCHITECTURE_AND_GOVERNANCE.md) | Canonical identities, temporal contracts, provenance, entitlements, storage, research lineage, retention and DataOps | Initial target specification; vendor contracts and implementation pending |
 | Functional Requirements Specification | Detailed functional behavior and acceptance criteria per module | To be authored |
-| Data Architecture & Governance | Canonical market events, instrument identity, point-in-time data, lineage, retention and entitlements | To be authored |
+| Data Architecture & Governance | Canonical market events, instrument identity, point-in-time data, lineage, retention and entitlements | Initial target specification delivered; provider and implementation decisions open |
 | Market Data Provider Specification | Source capability matrix, adapter contracts, provider evaluation and data-rights gates | To be authored |
 | Broker Integration Specification | Broker/account adapters, authentication, order lifecycle, rate limits and reconciliation | To be authored |
 | Quant Research & MPFM Specification | Research hypotheses, financial state, model families, ensembles and evidence standards | To be authored |
