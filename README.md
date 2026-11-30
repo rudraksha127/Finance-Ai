@@ -653,6 +653,7 @@ The MPFM research backlog preserves the agreed **D0 → D1 → D2 → D3 → D4*
 | [Repository Baseline Audit](docs/product/REPOSITORY_BASELINE_AUDIT.md) | Code-level route, API, schema, testing, security and production-gap audit |
 | [Security Threat Model](docs/product/SECURITY_THREAT_MODEL.md) | Trust boundaries, threat analysis, security findings, agent controls and remediation gates |
 | [API Endpoint Audit](docs/product/API_ENDPOINT_AUDIT.md) | Complete 100-handler inventory, access controls, validation and service/data-source findings |
+| [Data Architecture & Governance](docs/product/DATA_ARCHITECTURE_AND_GOVERNANCE.md) | Canonical data model, point-in-time correctness, provenance, provider entitlements, storage and governance |
 
 | Document | Purpose |
 |---|---|
